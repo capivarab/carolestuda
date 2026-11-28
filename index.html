@@ -187,6 +187,12 @@ a{color:inherit;text-decoration:none;}
 .slide-dot{width:7px;height:7px;border-radius:50%;background:var(--line);}
 .slide-dot.on{background:var(--pink-btn);}
 
+/* Video always visible at the top of the lesson */
+.topic-video-principal{max-width:680px;margin:18px auto 10px;padding:20px;border:2.5px solid var(--pink);border-radius:var(--radius-lg);background:var(--card)}
+.topic-video-title{font-size:19px;font-weight:800;color:var(--ink);margin:0 0 14px}
+.topic-video-help{font-size:14px;color:var(--sand);line-height:1.5;margin-top:12px}
+.topic-video-principal .video-fallback-link{display:flex;justify-content:center;background:var(--pink-btn);color:#fff;border:0;border-radius:14px;font-size:15px;padding:14px;text-decoration:none}
+@media(max-width:520px){.topic-video-principal{padding:14px}}
 /* video */
 .video-frame-wrap{
   border-radius:var(--radius-lg);overflow:hidden;background:#000;
@@ -8282,7 +8288,7 @@ function render(){
   const r = state.route;
   if(r.view === "home") app.innerHTML = renderHome();
   else if(r.view === "subject") app.innerHTML = renderSubject(r.subjId);
-  else if(r.view === "study") app.innerHTML = renderStudy(r.subjId, r.topicId, r.tab || "video");
+  else if(r.view === "study") app.innerHTML = renderStudy(r.subjId, r.topicId, r.tab || "slides");
   else if(r.view === "quiz") app.innerHTML = renderQuizIntro(r.subjId, r.extra);
   else if(r.view === "quiz-run") app.innerHTML = renderQuizRun(r.subjId);
   else if(r.view === "quiz-results") app.innerHTML = renderQuizResults(r.subjId);
@@ -8517,7 +8523,7 @@ function renderSubject(subjId){
         <div class="tnum-badge">${done?'✓':(i+1)}</div>
         <div class="ttxt">
           <div class="tt-name">${t.titulo}</div>
-          <div class="tt-sub">${t.subtitulo}</div>
+          <div class="tt-sub">${t.subtitulo}${t.video ? " · 🎬 Vídeo disponível" : ""}</div>
         </div>
         <div class="tarrow">${ARROW_RIGHT}</div>
       </button>
@@ -8676,6 +8682,10 @@ function topicPracticeRefresh(){
    ============================================================ */
 const studyLocalState = { slideIdx:0, flashIdx:0, flashFlipped:false };
 
+function renderMainVideo(t){
+  if(!t.video) return "";
+  return '<div class="topic-video-principal"><h3 class="topic-video-title">🎬 Assista ao vídeo: '+escapeHtmlSimple(t.video.titulo)+'</h3>'+renderVideo(t)+'<p class="topic-video-help">O vídeo está no Google Drive. Se não aparecer aqui, use o botão acima para abrir o arquivo diretamente.</p></div>';
+}
 function renderStudy(subjId, topicId, tab){
   const s = window.SUBJECTS[subjId];
   const t = s.topicos.find(x=>x.id===topicId);
@@ -8684,7 +8694,6 @@ function renderStudy(subjId, topicId, tab){
 
   const tabsHtml = `
     <div class="study-tabs">
-      ${t.video ? `<button class="study-tab ${tab==='video'?'active':''}" data-action="study-tab" data-subj="${subjId}" data-topic="${topicId}" data-tab="video">🎬 Vídeo</button>` : ''}
       <button class="study-tab ${tab==='slides'?'active':''}" data-action="study-tab" data-subj="${subjId}" data-topic="${topicId}" data-tab="slides">📖 Slides</button>
       <button class="study-tab ${tab==='flash'?'active':''}" data-action="study-tab" data-subj="${subjId}" data-topic="${topicId}" data-tab="flash">🗂️ Flashcards</button>
       ${hasAtv ? `<button class="study-tab ${tab==='atividades'?'active':''}" data-action="study-tab" data-subj="${subjId}" data-topic="${topicId}" data-tab="atividades">🎯 Atividades</button>` : ""}
@@ -8693,7 +8702,7 @@ function renderStudy(subjId, topicId, tab){
 
   let body = "";
   if(tab === "slides") body = renderSlides(t);
-  else if(tab === "video") body = renderVideo(t);
+  else if(tab === "video") body = renderSlides(t);
   else if(tab === "flash") body = renderFlashcards(t);
   else if(tab === "atividades") body = renderAtividades(t);
 
@@ -8708,6 +8717,7 @@ function renderStudy(subjId, topicId, tab){
         <h1 style="font-size:22px;">${t.titulo}</h1>
         <div class="meta">${t.subtitulo}</div>
       </div>
+      ${renderMainVideo(t)}
       ${tabsHtml}
       <div class="study-body">
         ${body}
@@ -9438,7 +9448,7 @@ function attachHandlers(){
       }
       else if(action === "cal-prova"){ state.calTab.prova = el.dataset.prova; render(); }
       else if(action === "open-subject"){ studyLocalState.slideIdx=0; studyLocalState.flashIdx=0; studyLocalState.flashFlipped=false; navigate({view:"subject", subjId:subj}); }
-      else if(action === "open-study"){ studyLocalState.slideIdx=0; studyLocalState.flashIdx=0; studyLocalState.flashFlipped=false; atvState.activeIdx=null; navigate({view:"study", subjId:subj, topicId:topic, tab:(window.SUBJECTS[subj].topicos.find(t=>t.id===topic)?.video)?"video":"slides"}); }
+      else if(action === "open-study"){ studyLocalState.slideIdx=0; studyLocalState.flashIdx=0; studyLocalState.flashFlipped=false; atvState.activeIdx=null; navigate({view:"study", subjId:subj, topicId:topic, tab:"slides"}); }
       else if(action === "study-tab"){ if(el.dataset.tab !== "atividades") atvState.activeIdx=null; navigate({view:"study", subjId:subj, topicId:topic, tab:el.dataset.tab}); }
       else if(action === "toggle-done"){
         if(isTopicDone(subj, topic)){
