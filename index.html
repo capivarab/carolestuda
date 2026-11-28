@@ -9743,12 +9743,12 @@ for(const [id,x] of Object.entries(content)){
       if(v)topic.video={drive:v[0],titulo:v[1]};
     }
   }
-  // Arquivo "Carol_Estuda_Matemática.mp4": título genérico;
-  // mostra como revisão opcional da disciplina, sem associar
-  // a um tema específico antes de conferir seu conteúdo.
-  window.SUBJECTS.matematica.videoRevisao={
+  // Confirmado pelo responsável: "Carol Estuda Matemática" é o vídeo
+  // de Probabilidade e Porcentagens; não é revisão geral.
+  const tema=window.SUBJECTS.matematica.topicos.find(t=>t.id==="a3-probabilidade-porcentagem");
+  if(tema)tema.video={
     drive:"1wy51SPBuLwdhTMIxqO0Ry9niPHRFIFwL",
-    titulo:"Carol Estuda Matemática — revisão complementar"
+    titulo:"Carol Estuda Matemática — Probabilidade e Porcentagens"
   };
 })();
 
