@@ -9399,6 +9399,9 @@ function attachHandlers(){
   if(!geo) return;
   const filmes = {
     'geo26-diversidade': ['1h4b5B7fkaZJjAdi_MQV-fX8JvsWdFb_S','Origem da Diversidade'],
+    'geo26-originarios': ['17_NMrfpj2rouvk7YuHKidlZOC-5areaQ','Povos Originários e Terras Indígenas'],
+    'a3-povos-originarios': ['17_NMrfpj2rouvk7YuHKidlZOC-5areaQ','Povos Originários e Terras Indígenas'],
+    'geo26-imigrantes': ['1sXcw52Is2VX5GR7757WJ2bmzu_evNNo3','Brasil Multicultural'],
     'geo26-colonizadores': ['11qYTHWf8UdkpuaKaTwMwa2iHwWLXALQM','Colonização Portuguesa'],
     'geo26-quilombolas': ['18ZuxAyq6O2OAE6o1VBAsDqzw7O6aCUzH','Quilombos e Quilombolas'],
     'geo26-migracoes': ['1BgufcNm_YSPIww7xqPX3QTZns3XQHF6r','Migrações Internas'],
@@ -9410,8 +9413,8 @@ function attachHandlers(){
     const v = filmes[topico.id];
     if(v) topico.video = {drive:v[0],titulo:v[1]};
   }
-  // Brasil Multicultural e A Expansão Colonial não são associados por suposição.
-  // Povos originários e imigração permanecem com material didático até conferência dos vídeos.
+  // Novos vídeos: povos originários e imigração (Brasil Multicultural).
+  // A Expansão Colonial permanece disponível no Drive para revisão futura.
 })();
 
 /* ---------------- INIT ---------------- */
