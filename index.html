@@ -486,6 +486,25 @@ a{color:inherit;text-decoration:none;}
 .geo-table tbody tr:last-child td{border-bottom:0;}
 @media(max-width:390px){.geo-mini-grid{grid-template-columns:1fr}.geo-table{font-size:12px}.geo-table td,.geo-table th{padding:7px 5px}}
 
+
+/* QUESTÕES NO PRÓPRIO TEMA — antes de Marcar como concluído */
+.topic-practice{margin:28px 0 22px;padding:20px;border:2px solid var(--lilac);background:var(--card);border-radius:var(--radius-lg)}
+.topic-practice h3{font-size:20px;line-height:1.3;margin:0 0 6px;color:var(--ink)}
+.topic-practice .tp-meta{font-size:13px;color:var(--sand-dim);font-weight:650;line-height:1.6;margin-bottom:16px}
+.tp-progress{height:9px;border-radius:99px;background:var(--lilac);overflow:hidden;margin:12px 0 18px}
+.tp-progress>span{display:block;height:100%;background:var(--pink-btn);transition:width .25s}
+.tp-question{font-size:17px;color:var(--ink);font-weight:750;line-height:1.5;margin:0 0 15px}
+.tp-options{display:grid;gap:9px}
+.tp-option{width:100%;display:flex;align-items:flex-start;gap:12px;text-align:left;background:var(--creme);color:var(--ink);border:2px solid var(--lilac);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45;font-weight:600;cursor:pointer}
+.tp-option .tp-letter{flex:0 0 28px;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--lilac);font-weight:900}
+.tp-option.tp-right{border-color:#3e9968;background:#ebf8ef}
+.tp-option.tp-wrong{border-color:#c75a66;background:#fff0f2}
+.tp-option:disabled{cursor:default;opacity:1}
+.tp-feedback{margin:15px 0;padding:14px;border-radius:14px;background:var(--blue);color:var(--ink);font-size:14px;line-height:1.6;font-weight:600}
+.tp-next{display:block;width:100%;margin-top:15px;padding:13px;border-radius:15px;background:var(--pink-btn);border:0;color:white;font-size:16px;font-weight:750;cursor:pointer}
+.tp-finish{text-align:center;padding:18px 6px}
+.tp-finish strong{display:block;font-size:25px;margin:8px 0;color:var(--ink)}
+@media(max-width:520px){.topic-practice{padding:15px}.tp-option{padding:11px}}
 </style>
 </head>
 <body>
@@ -8518,17 +8537,138 @@ function renderSubject(subjId){
       </div>
 
       ${timelineBlock}
-      <div class="study-guidance">📚 <b>Como estudar:</b> abra um assunto, leia os slides, revise os flashcards e pratique. Depois faça o simulado da matéria. ${subjId === 'matematica' ? 'Em Matemática, faça as contas com calma e use os desenhos.' : ''}</div>
+      <div class="study-guidance">📚 <b>Como estudar:</b> abra um assunto, leia os slides, revise os flashcards e pratique. As 20 questões ficam dentro de cada assunto, antes de marcar como concluído. ${subjId === 'matematica' ? 'Em Matemática, faça as contas com calma e use os desenhos.' : ''}</div>
       <div class="topic-list">
         ${topicRows}
       </div>
 
-      <div class="practice-link">
-        <button data-action="open-quiz" data-subj="${subjId}">Praticar — ${totalQ} questões</button>
-        ${getVisibleExtras(s).length ? `<button class="practice-link-extra" data-action="open-quiz" data-subj="${subjId}" data-extra="1">+ ${getVisibleExtras(s).length} questões</button>` : ""}
-      </div>
+
     </div>
   `;
+}
+
+
+/* ============================================================
+   PRÁTICA POR TEMA — 20 perguntas antes de "Marcar como concluído"
+   Usa as questões originais, cartões e explicações dos slides do
+   próprio tema; mantém isoladas as provas parciais e abrangentes.
+   ============================================================ */
+const topicPracticeStore = {key:null,idx:0,selected:null,answered:false,acertos:0,finalizado:false};
+const topicPracticeCache = {};
+function cleanTopicText(value){
+  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/\s+/g," ").trim();
+}
+function shortenTopicText(value,max){
+  const t=cleanTopicText(value);
+  return t.length>max ? t.slice(0,max-1).replace(/\s+\S*$/,"")+"…" : t;
+}
+function rotateTopicOptions(opts,correct,seed){
+  const n=opts.length, shift=seed%n;
+  const rotated=opts.slice(shift).concat(opts.slice(0,shift));
+  return {opcoes:rotated,correta:(correct-shift+n)%n};
+}
+function buildTopicPractice(subjId,topicId){
+  const s=window.SUBJECTS[subjId];
+  const t=s.topicos.find(v=>v.id===topicId);
+  if(!t)return [];
+  const key=state.calTab.tri+"|"+state.calTab.prova+"|"+subjId+"|"+topicId;
+  if(topicPracticeCache[key])return topicPracticeCache[key];
+  const out=[],signatures=new Set();
+  const add=(pergunta,opcoes,correta,explicacao)=>{
+    if(!pergunta || !Array.isArray(opcoes) || opcoes.length<3 || !Number.isInteger(correta) || correta<0 || correta>=opcoes.length)return;
+    const sig=cleanTopicText(pergunta).toLowerCase();
+    if(signatures.has(sig))return;
+    signatures.add(sig);
+    const rot=rotateTopicOptions(opcoes.map(x=>cleanTopicText(x)),correta,out.length%opcoes.length);
+    out.push({pergunta:cleanTopicText(pergunta),opcoes:rot.opcoes,correta:rot.correta,explicacao:cleanTopicText(explicacao)});
+  };
+  // Questões originais desse assunto são a primeira escolha.
+  const qs=getVisibleQuestoes(s).concat(getVisibleExtras(s));
+  for(const q of qs){
+    if(q.topico===topicId)add(q.pergunta,q.opcoes,q.correta,q.explicacao||"Revise a explicação do tema.");
+  }
+  if(Array.isArray(t.questoes))for(const q of t.questoes)add(q.pergunta,q.opcoes,q.correta,q.explicacao||"Revise o assunto.");
+  const cards=(t.flashcards||[]).filter(fc=>fc.frente && fc.verso);
+  for(let i=0;i<cards.length;i++){
+    const fc=cards[i];
+    const wrong=cards.filter((_,j)=>j!==i).map(x=>shortenTopicText(x.verso,180)).filter(v=>v!==shortenTopicText(fc.verso,180));
+    const extra=["A informação não pode ser identificada pelo texto.","É o contrário do que o material explica.","Não se relaciona diretamente ao conceito perguntado."];
+    const distractors=[...wrong,...extra].slice(0,3);
+    add("Cartão de revisão — "+cleanTopicText(fc.frente),[shortenTopicText(fc.verso,180),...distractors],0,fc.verso);
+  }
+  const slides=(t.slides||[]).filter(sl=>sl.titulo && sl.corpo);
+  const summaries=slides.map(sl=>shortenTopicText(sl.corpo,165));
+  const hints=slides.map(sl=>shortenTopicText(sl.dica || sl.corpo,135));
+  for(let i=0;i<slides.length;i++){
+    const sl=slides[i];
+    const wrong=summaries.filter((_,j)=>j!==i && summaries[j]!==summaries[i]).slice(0,3);
+    if(wrong.length>=3)add("Qual explicação corresponde a '"+cleanTopicText(sl.titulo)+"'?",[summaries[i],...wrong],0,sl.corpo);
+    const wrongHint=hints.filter((_,j)=>j!==i && hints[j]!==hints[i]).slice(0,3);
+    if(wrongHint.length>=3)add("Ao estudar '"+cleanTopicText(sl.titulo)+"', qual dica é mais apropriada?",[hints[i],...wrongHint],0,sl.dica||sl.corpo);
+  }
+  // Cada assunto apresenta 20 etapas. Quando o banco do tópico é
+  // menor, revisitamos os conceitos com enunciados de revisão,
+  // sem misturar assuntos nem inventar conhecimentos externos.
+  const originals=out.slice();
+  const starters=[
+    "Revisão do assunto — ",
+    "Observe o que você aprendeu: ",
+    "Pense antes de responder: ",
+    "Uma nova tentativa sobre o conceito: ",
+    "Recorde os slides e responda: "
+  ];
+  let rep=0;
+  while(out.length<20 && originals.length){
+    const q=originals[rep%originals.length];
+    const starter=starters[Math.floor(rep/originals.length)%starters.length];
+    add(starter+q.pergunta,q.opcoes,q.correta,q.explicacao);
+    rep++;
+    if(rep>300)break;
+  }
+  if(out.length===0){
+    // Não inventar questões descontextualizadas se não houver base pedagógica.
+    topicPracticeCache[key]=[];
+    return [];
+  }
+  topicPracticeCache[key]=out.slice(0,20);
+  return topicPracticeCache[key];
+}
+function topicPracticeKey(subjId,topicId){
+  return state.calTab.prova+"::"+subjId+"::"+topicId;
+}
+function currentTopicPractice(subjId,topicId){
+  const key=topicPracticeKey(subjId,topicId);
+  if(topicPracticeStore.key!==key){
+    topicPracticeStore.key=key;topicPracticeStore.idx=0;topicPracticeStore.answered=false;
+    topicPracticeStore.selected=null;topicPracticeStore.acertos=0;topicPracticeStore.finalizado=false;
+  }
+  return topicPracticeStore;
+}
+function renderTopicPractice(subjId,topicId){
+  const questions=buildTopicPractice(subjId,topicId);
+  const st=currentTopicPractice(subjId,topicId);
+  if(!questions.length)return '<section class="topic-practice"><h3>✏️ Questões deste assunto</h3><p>Em preparação: não há perguntas verificadas para este conteúdo.</p></section>';
+  if(st.finalizado){
+    return '<section class="topic-practice"><div class="tp-finish">🎉 <strong>Prática concluída!</strong><p>Você acertou '+st.acertos+' de '+questions.length+' questões.</p><button class="tp-next" data-action="tp-restart" data-subj="'+subjId+'" data-topic="'+topicId+'">Refazer as 20 questões</button></div></section>';
+  }
+  const q=questions[st.idx],answered=st.answered;
+  const opts=q.opcoes.map((option,i)=>{
+    const cls=answered?(i===q.correta?'tp-right':(i===st.selected?'tp-wrong':'')):'';
+    return '<button type="button" class="tp-option '+cls+'" data-action="tp-answer" data-subj="'+subjId+'" data-topic="'+topicId+'" data-i="'+i+'" '+(answered?'disabled':'')+'><span class="tp-letter">'+String.fromCharCode(65+i)+'</span><span>'+escapeHtmlSimple(option)+'</span></button>';
+  }).join("");
+  const fb=answered?'<div class="tp-feedback">'+(st.selected===q.correta?'✅ Muito bem! ':'💡 Vamos aprender com essa questão. ')+escapeHtmlSimple(q.explicacao)+'</div><button type="button" class="tp-next" data-action="tp-next" data-subj="'+subjId+'" data-topic="'+topicId+'">'+(st.idx===questions.length-1?'Ver meu resultado':'Próxima questão →')+'</button>':'';
+  return '<section class="topic-practice" id="topic-practice" aria-label="Questões de revisão do tema"><h3>✏️ Pratique este assunto</h3><div class="tp-meta">20 questões do tema • Resposta comentada após cada tentativa • Questão '+(st.idx+1)+' de '+questions.length+'</div><div class="tp-progress"><span style="width:'+((st.idx+1)/questions.length*100)+'%"></span></div><div class="tp-question">'+escapeHtmlSimple(q.pergunta)+'</div><div class="tp-options">'+opts+'</div>'+fb+'</section>';
+}
+function topicPracticeRefresh(){
+  const r=state.route;
+  if(r.view!=="study")return;
+  const container=document.getElementById("topic-practice");
+  if(!container)return;
+  const top=container.getBoundingClientRect().top+window.scrollY;
+  container.outerHTML=renderTopicPractice(r.subjId,r.topicId);
+  const next=document.getElementById("topic-practice");
+  if(next && window.scrollY>top-250)window.scrollTo(0,Math.max(0,top-120));
+  attachHandlers();
 }
 
 /* ============================================================
@@ -8571,6 +8711,7 @@ function renderStudy(subjId, topicId, tab){
       ${tabsHtml}
       <div class="study-body">
         ${body}
+        ${renderTopicPractice(subjId, topicId)}
         <button class="mark-done-btn ${done?'done':''}" data-action="toggle-done" data-subj="${subjId}" data-topic="${topicId}">
           ${done ? "✓ Tópico concluído" : "Marcar como concluído"}
         </button>
@@ -9297,7 +9438,7 @@ function attachHandlers(){
       }
       else if(action === "cal-prova"){ state.calTab.prova = el.dataset.prova; render(); }
       else if(action === "open-subject"){ studyLocalState.slideIdx=0; studyLocalState.flashIdx=0; studyLocalState.flashFlipped=false; navigate({view:"subject", subjId:subj}); }
-      else if(action === "open-study"){ studyLocalState.slideIdx=0; studyLocalState.flashIdx=0; studyLocalState.flashFlipped=false; atvState.activeIdx=null; navigate({view:"study", subjId:subj, topicId:topic, tab:(topic.startsWith("a3-") || !window.SUBJECTS[subj].topicos.find(t=>t.id===topic)?.video)?"slides":"video"}); }
+      else if(action === "open-study"){ studyLocalState.slideIdx=0; studyLocalState.flashIdx=0; studyLocalState.flashFlipped=false; atvState.activeIdx=null; navigate({view:"study", subjId:subj, topicId:topic, tab:(window.SUBJECTS[subj].topicos.find(t=>t.id===topic)?.video)?"video":"slides"}); }
       else if(action === "study-tab"){ if(el.dataset.tab !== "atividades") atvState.activeIdx=null; navigate({view:"study", subjId:subj, topicId:topic, tab:el.dataset.tab}); }
       else if(action === "toggle-done"){
         if(isTopicDone(subj, topic)){
@@ -9312,6 +9453,27 @@ function attachHandlers(){
       else if(action === "flash-flip"){ studyLocalState.flashFlipped = !studyLocalState.flashFlipped; render(); }
       else if(action === "flash-prev"){ studyLocalState.flashIdx = Math.max(0, studyLocalState.flashIdx-1); studyLocalState.flashFlipped=false; render(); }
       else if(action === "flash-next"){ studyLocalState.flashIdx += 1; studyLocalState.flashFlipped=false; render(); }
+      else if(action === "tp-answer"){
+        const qs=buildTopicPractice(subj,topic),st=currentTopicPractice(subj,topic);
+        if(!st.answered && qs[st.idx]){
+          st.selected=Number(el.dataset.i);st.answered=true;
+          if(st.selected===qs[st.idx].correta)st.acertos++;
+          topicPracticeRefresh();
+        }
+      }
+      else if(action === "tp-next"){
+        const qs=buildTopicPractice(subj,topic),st=currentTopicPractice(subj,topic);
+        if(st.answered){
+          if(st.idx<qs.length-1){st.idx++;st.selected=null;st.answered=false;}
+          else st.finalizado=true;
+          topicPracticeRefresh();
+        }
+      }
+      else if(action === "tp-restart"){
+        const st=currentTopicPractice(subj,topic);
+        st.idx=0;st.selected=null;st.answered=false;st.acertos=0;st.finalizado=false;
+        topicPracticeRefresh();
+      }
       else if(action === "open-quiz") navigate({view:"quiz", subjId:subj, extra: el.dataset.extra === "1"});
       else if(action === "start-quiz") startQuiz(subj, el.dataset.extra === "1");
       else if(action === "review-wrong") startReviewQuiz(subj, quizState.wrongQuestoes || []);
