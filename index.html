@@ -8543,6 +8543,7 @@ function renderSubject(subjId){
       </div>
 
       ${timelineBlock}
+      ${s.videoRevisao ? `<div class="topic-video-principal"><h3 class="topic-video-title">🎬 Vídeo complementar: ${escapeHtmlSimple(s.videoRevisao.titulo)}</h3><div class="video-frame-wrap"><iframe src="https://drive.google.com/file/d/${s.videoRevisao.drive}/preview" title="${escapeHtmlSimple(s.videoRevisao.titulo)}" allow="autoplay" allowfullscreen loading="lazy"></iframe></div><a class="video-fallback-link" href="https://drive.google.com/file/d/${s.videoRevisao.drive}/view" target="_blank" rel="noopener">▶️ Não carregou? Abrir no Google Drive</a></div>` : ""}
       <div class="study-guidance">📚 <b>Como estudar:</b> abra um assunto, leia os slides, revise os flashcards e pratique. As 20 questões ficam dentro de cada assunto, antes de marcar como concluído. ${subjId === 'matematica' ? 'Em Matemática, faça as contas com calma e use os desenhos.' : ''}</div>
       <div class="topic-list">
         ${topicRows}
@@ -9725,6 +9726,30 @@ for(const [id,x] of Object.entries(content)){
  for(const [frente,verso] of x.cards)t.flashcards.push({frente,verso});
  for(const [pergunta,opcoes,correta,explicacao] of x.questions||[])en.questoes.push({pergunta,opcoes,correta,explicacao,provas:["abrangentes-t3"],topico:id});
 }
+})();
+
+
+/* VIDEOS_CAROL_28NOV_1756
+   MP4 no Google Drive CAROL/{INGLES,MATEMATICA,HISTÓRIA}.
+   Mapeados pelo nome do arquivo e pelo roteiro previamente preparado.
+   Mídias preservadas no Drive. */
+(function(){
+  const groups={"ingles":{"a3-unit5":["1ZbvUIEnGMAGIilhR3LRiygJkk4w38WwU","Carol's Sports Day"],"a3-unit6":["1vvxNYTokFhej_f_3Ty7qNhR3ryLjmZbL","Carol — Heróis da Comunidade"],"a3-unit7":["1dR4EXl1uIbwjtdvx3VYadwcVVy_Puicy","Aventura no Oceano!"],"a3-unit8":["1rcjTS-dEIukuLknbSo0Ft3EHIkQX-xSj","Carol e a Simetria Mágica"]},"historia":{"a3-comunicacao-tempo":["11EQA8MD8NSAXJb2KABwt3wainfYmk0sb","A História da Comunicação"],"a3-telefone-internet":["1Hu6aaeM1q1qIauROOC4xR4ltaAozpjUp","O Mundo Mais Próximo"]},"matematica":{"a3-fracao-representacao":["1KJ_2KVfJv_4gT4dYLZd_XIduflFiDcKn","Carol e as Frações!"],"a3-fracao-quantidade":["16fL2cJ-sLOdS2xLSudN5FbClcvmAhm0M","Fração de uma Quantidade"],"a3-fracoes-comparar":["1DLcvQnK4XMBq30G0nx94Y-7irytmkdQk","Desafio das Frações"],"a3-fracao-equivalente":["1DLcvQnK4XMBq30G0nx94Y-7irytmkdQk","Desafio das Frações — comparação e equivalência"],"a3-fracoes-operacoes":["16W4J81oCUgrhoaFdftcfXAuzR5z-_AJ5","Soma e Subtração de Frações"]}};
+  for(const [subjectId, filmes] of Object.entries(groups)){
+    const subject=window.SUBJECTS && window.SUBJECTS[subjectId];
+    if(!subject)continue;
+    for(const topic of subject.topicos){
+      const v=filmes[topic.id];
+      if(v)topic.video={drive:v[0],titulo:v[1]};
+    }
+  }
+  // Arquivo "Carol_Estuda_Matemática.mp4": título genérico;
+  // mostra como revisão opcional da disciplina, sem associar
+  // a um tema específico antes de conferir seu conteúdo.
+  window.SUBJECTS.matematica.videoRevisao={
+    drive:"1wy51SPBuLwdhTMIxqO0Ry9niPHRFIFwL",
+    titulo:"Carol Estuda Matemática — revisão complementar"
+  };
 })();
 
 /* ---------------- INIT ---------------- */
