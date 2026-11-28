@@ -9649,6 +9649,28 @@ function attachHandlers(){
   // A Expansão Colonial permanece disponível no Drive para revisão futura.
 })();
 
+
+/* CIENCIAS_VIDEOS_DRIVE_28NOV2026
+   Vídeos personalizados da pasta CAROL/CIENCIAS no Google Drive.
+   Vínculo por tema da prova abrangente do 3º trimestre; MP4 intocados. */
+(function(){
+  const ciencia=window.SUBJECTS && window.SUBJECTS.ciencias;
+  if(!ciencia || !Array.isArray(ciencia.topicos)) return;
+  const filmes={
+    "a3-orientacao": ["1Jubn52SkON_Gl078YwU8axs9CK15ubEy", "Orientação Espacial"],
+    "a3-terra-ciclos": ["1g8ibXeeHthaC7HccyxWiES4Yj_CM0lg9", "Os Movimentos da Terra"],
+    "a3-lua-fases": ["1MUSC1JbDC9h9I1Y_SMDkqCpOBmEY_1v3", "Fases da Lua — O Mistério"],
+    "a3-calendarios": ["1XEGNdbdjVqcUORL_SbtnkFALqFxPuKel", "Como Medir o Tempo"],
+    "a3-eclipses": ["1xj3XkzEA9MtRirHZW6OFMzj1x994QDSp", "Mistério dos Eclipses"]
+  };
+  for(const topico of ciencia.topicos){
+    if(filmes[topico.id]){
+      const [drive,titulo]=filmes[topico.id];
+      topico.video={drive,titulo};
+    }
+  }
+})();
+
 /* ---------------- INIT ---------------- */
 render();
 
