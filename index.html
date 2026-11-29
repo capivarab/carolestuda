@@ -511,6 +511,24 @@ a{color:inherit;text-decoration:none;}
 .tp-finish{text-align:center;padding:18px 6px}
 .tp-finish strong{display:block;font-size:25px;margin:8px 0;color:var(--ink)}
 @media(max-width:520px){.topic-practice{padding:15px}.tp-option{padding:11px}}
+
+/* HISTÓRICO PERSISTENTE DAS QUESTÕES — CAROL ESTUDA */
+.tp-evidence{border:1.5px solid var(--lilac);border-radius:14px;padding:14px;margin:16px 0;background:var(--card)}
+.tp-evidence h3{font-size:17px;margin:0 0 9px}
+.tp-evidence .ev-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--lilac)}
+.tp-evidence .ev-row:last-child{border:0}
+.tp-evidence .ev-muted{font-size:13px;color:var(--sand-dim)}
+.tp-evidence .ev-score{font-weight:800}
+.tp-evidence .ev-list{list-style:none;margin:8px 0 0;padding:0}
+.tp-evidence .ev-list li{padding:6px 0;border-bottom:1px solid var(--lilac);font-size:13px}
+.tp-evidence .ev-list li:last-child{border:0}
+.tp-evidence .ev-note{font-size:12px;line-height:1.5;margin-top:9px;color:var(--sand-dim)}
+.tp-evidence button{padding:9px 12px;border:1.5px solid var(--lilac);border-radius:10px;background:var(--card);color:var(--ink);font-weight:750;cursor:pointer}
+.ev-subject-list{margin:10px 0}
+.ev-subject-list .ev-row{font-size:13px}
+.ev-unfinished{color:#a56b16}
+.ev-completed{color:#247e5c}
+
 </style>
 </head>
 <body>
@@ -8523,7 +8541,7 @@ function renderSubject(subjId){
         <div class="tnum-badge">${done?'✓':(i+1)}</div>
         <div class="ttxt">
           <div class="tt-name">${t.titulo}</div>
-          <div class="tt-sub">${t.subtitulo}${t.video ? " · 🎬 Vídeo disponível" : ""}</div>
+          <div class="tt-sub">${t.subtitulo}${t.video ? " · 🎬 Vídeo disponível" : ""}${lastCompletedPractice(subjId,t.id) ? " · ✅ 20 questões respondidas" : ""}</div>
         </div>
         <div class="tarrow">${ARROW_RIGHT}</div>
       </button>
@@ -8544,7 +8562,8 @@ function renderSubject(subjId){
 
       ${timelineBlock}
       ${s.videoRevisao ? `<div class="topic-video-principal"><h3 class="topic-video-title">🎬 Vídeo complementar: ${escapeHtmlSimple(s.videoRevisao.titulo)}</h3><div class="video-frame-wrap"><iframe src="https://drive.google.com/file/d/${s.videoRevisao.drive}/preview" title="${escapeHtmlSimple(s.videoRevisao.titulo)}" allow="autoplay" allowfullscreen loading="lazy"></iframe></div><a class="video-fallback-link" href="https://drive.google.com/file/d/${s.videoRevisao.drive}/view" target="_blank" rel="noopener">▶️ Não carregou? Abrir no Google Drive</a></div>` : ""}
-      <div class="study-guidance">📚 <b>Como estudar:</b> abra um assunto, leia os slides, revise os flashcards e pratique. As 20 questões ficam dentro de cada assunto, antes de marcar como concluído. ${subjId === 'matematica' ? 'Em Matemática, faça as contas com calma e use os desenhos.' : ''}</div>
+      <div class="study-guidance">📚 <b>Como estudar:</b> abra um assunto, leia os slides, revise os flashcards e pratique. A conclusão das 20 questões é registrada automaticamente com data, horário, acertos e erros; a marcação manual de conteúdo estudado não conta como prática. ${subjId === 'matematica' ? 'Em Matemática, faça as contas com calma e use os desenhos.' : ''}</div>
+      ${subjectEvidencePanel(subjId,topicosVisiveis)}
       <div class="topic-list">
         ${topicRows}
       </div>
@@ -8560,7 +8579,100 @@ function renderSubject(subjId){
    Usa as questões originais, cartões e explicações dos slides do
    próprio tema; mantém isoladas as provas parciais e abrangentes.
    ============================================================ */
-const topicPracticeStore = {key:null,idx:0,selected:null,answered:false,acertos:0,finalizado:false};
+
+/* REGISTRO LOCAL DE EXERCÍCIOS — versão 1, por navegador/dispositivo */
+const CAROL_HISTORY_STORAGE_KEY="carolestuda_exercicios_v1";
+function readCarolHistory(){
+  try{
+    const raw=window.localStorage.getItem(CAROL_HISTORY_STORAGE_KEY);
+    const value=raw?JSON.parse(raw):{};
+    return {attempts:value.attempts&&typeof value.attempts==="object"?value.attempts:{},
+      active:value.active&&typeof value.active==="object"?value.active:{}};
+  }catch(e){return {attempts:{},active:{}};}
+}
+const carolHistory=readCarolHistory();
+function persistCarolHistory(){
+  try{
+    window.localStorage.setItem(CAROL_HISTORY_STORAGE_KEY,JSON.stringify(carolHistory));
+    return true;
+  }catch(e){return false;}
+}
+function evidenceKey(subjId,topicId){
+  return state.calTab.prova+"::"+subjId+"::"+topicId;
+}
+function lastCompletedPractice(subjId,topicId){
+  const list=carolHistory.attempts[evidenceKey(subjId,topicId)]||[];
+  return list.length?list[list.length-1]:null;
+}
+function localEvidenceDate(iso){
+  if(!iso)return "Data não informada";
+  const d=new Date(iso);
+  return isNaN(d.getTime())?"Data não informada":d.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+function practiceHistoryPanel(subjId,topicId){
+  const key=evidenceKey(subjId,topicId),history=carolHistory.attempts[key]||[];
+  const last=history.length?history[history.length-1]:null;
+  const active=carolHistory.active[key];
+  let rows="";
+  if(last)rows='<div class="ev-row"><span>Última conclusão: <b>'+localEvidenceDate(last.finishedAt)+'</b></span><span class="ev-score">'+last.correct+'/'+last.total+' ('+Math.round(last.correct/last.total*100)+'%)</span></div>';
+  else rows='<p class="ev-muted">Nenhuma prática de 20 questões concluída e registrada neste navegador.</p>';
+  if(active && !active.finalizado){
+    const qtd=(active.answers||[]).length;
+    rows+='<div class="ev-row"><span class="ev-unfinished">Em andamento: '+qtd+'/20 respostas</span><span class="ev-muted">Iniciada em '+localEvidenceDate(active.startedAt)+'</span></div>';
+  }
+  const recents=history.slice(-5).reverse().map(x=>'<li>'+localEvidenceDate(x.finishedAt)+' — <b>'+x.correct+'/'+x.total+' acertos</b> ('+Math.round(x.correct/x.total*100)+'%)</li>').join('');
+  return '<section class="tp-evidence"><h3>📋 Registro dos exercícios</h3>'+rows+(recents?'<details><summary>Ver histórico de tentativas ('+history.length+')</summary><ul class="ev-list">'+recents+'</ul></details>':'')+'<p class="ev-note">O registro começa nas novas respostas e é guardado apenas neste navegador. Não comprova quem estava usando o aparelho. Para guardar fora dele, exporte o histórico pela página da disciplina.</p></section>';
+}
+function subjectEvidencePanel(subjId,topics){
+  const rows=topics.map(t=>{
+    const last=lastCompletedPractice(subjId,t.id),active=carolHistory.active[evidenceKey(subjId,t.id)];
+    const status=last?'<span class="ev-completed">✓ '+last.correct+'/'+last.total+' · '+localEvidenceDate(last.finishedAt)+'</span>':
+      active&&active.answers?.length?'<span class="ev-unfinished">Em andamento: '+active.answers.length+'/20</span>':
+      '<span class="ev-muted">Sem prática registrada</span>';
+    return '<div class="ev-row"><span>'+escapeHtmlSimple(t.titulo)+'</span>'+status+'</div>';
+  }).join("");
+  const finished=topics.filter(t=>lastCompletedPractice(subjId,t.id)).length;
+  return '<section class="tp-evidence"><h3>📊 Acompanhamento das questões</h3><p class="ev-muted">'+finished+' de '+topics.length+' assuntos com pelo menos uma tentativa completa registrada.</p><div class="ev-subject-list">'+rows+'</div><button type="button" data-action="export-history" data-subj="'+subjId+'">⬇️ Exportar histórico (CSV)</button><p class="ev-note">Cada resultado é gravado ao concluir as 20 perguntas. Tentativas em andamento aparecem separadas. Dados locais deste aparelho, sem sincronização automática.</p></section>';
+}
+function exportCarolHistory(subjId){
+  const data=[["Disciplina","Tema","Prova","Início","Conclusão","Acertos","Erros","Total","Aproveitamento","Respostas dadas"]];
+  for(const [key,list] of Object.entries(carolHistory.attempts)){
+    const parts=key.split("::"),subjectId=parts[1],topicId=parts[2];
+    if(subjId&&subjId!==subjectId)continue;
+    const subject=window.SUBJECTS[subjectId],topic=subject?.topicos.find(t=>t.id===topicId);
+    for(const a of list)data.push([subject?.nome||subjectId,topic?.titulo||topicId,parts[0],
+      localEvidenceDate(a.startedAt),localEvidenceDate(a.finishedAt),a.correct,a.total-a.correct,a.total,
+      Math.round(a.correct/a.total*100)+"%",
+      (a.answers||[]).map((x,i)=>(i+1)+":"+(x.correct?"certo":"errado")).join(" / ")]);
+  }
+  const quote=x=>'"'+String(x??"").replace(/"/g,'""')+'"';
+  const csv="\ufeff"+data.map(r=>r.map(quote).join(";")).join("\r\n");
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="carol-estuda-historico-"+(subjId||"geral")+".csv";
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function persistCurrentPractice(subjId,topicId,st){
+  const key=evidenceKey(subjId,topicId);
+  carolHistory.active[key]={
+    idx:st.idx,selected:st.selected,answered:st.answered,
+    acertos:st.acertos,finalizado:st.finalizado,startedAt:st.startedAt,
+    answers:st.answers.slice()
+  };
+  return persistCarolHistory();
+}
+function finishCurrentPractice(subjId,topicId,st,total){
+  const key=evidenceKey(subjId,topicId);
+  const record={startedAt:st.startedAt,finishedAt:new Date().toISOString(),correct:st.acertos,
+    total:total,answers:st.answers.slice()};
+  const list=carolHistory.attempts[key]||(carolHistory.attempts[key]=[]);
+  list.push(record);
+  if(list.length>50)list.splice(0,list.length-50);
+  delete carolHistory.active[key];
+  st.saved= persistCarolHistory();
+}
+
+const topicPracticeStore = {key:null,idx:0,selected:null,answered:false,acertos:0,finalizado:false,startedAt:null,answers:[],saved:false};
 const topicPracticeCache = {};
 function cleanTopicText(value){
   return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/\s+/g," ").trim();
@@ -8646,8 +8758,16 @@ function topicPracticeKey(subjId,topicId){
 function currentTopicPractice(subjId,topicId){
   const key=topicPracticeKey(subjId,topicId);
   if(topicPracticeStore.key!==key){
-    topicPracticeStore.key=key;topicPracticeStore.idx=0;topicPracticeStore.answered=false;
-    topicPracticeStore.selected=null;topicPracticeStore.acertos=0;topicPracticeStore.finalizado=false;
+    const old=carolHistory.active[key];
+    topicPracticeStore.key=key;
+    topicPracticeStore.idx=old?.idx||0;
+    topicPracticeStore.answered=!!old?.answered;
+    topicPracticeStore.selected=old?.selected??null;
+    topicPracticeStore.acertos=old?.acertos||0;
+    topicPracticeStore.finalizado=false;
+    topicPracticeStore.startedAt=old?.startedAt||new Date().toISOString();
+    topicPracticeStore.answers=Array.isArray(old?.answers)?old.answers.slice():[];
+    topicPracticeStore.saved=false;
   }
   return topicPracticeStore;
 }
@@ -8656,7 +8776,7 @@ function renderTopicPractice(subjId,topicId){
   const st=currentTopicPractice(subjId,topicId);
   if(!questions.length)return '<section class="topic-practice"><h3>✏️ Questões deste assunto</h3><p>Em preparação: não há perguntas verificadas para este conteúdo.</p></section>';
   if(st.finalizado){
-    return '<section class="topic-practice"><div class="tp-finish">🎉 <strong>Prática concluída!</strong><p>Você acertou '+st.acertos+' de '+questions.length+' questões.</p><button class="tp-next" data-action="tp-restart" data-subj="'+subjId+'" data-topic="'+topicId+'">Refazer as 20 questões</button></div></section>';
+    return '<section class="topic-practice" id="topic-practice"><div class="tp-finish">🎉 <strong>Prática concluída!</strong><p>Você acertou '+st.acertos+' de '+questions.length+' questões.</p><p>'+(st.saved?'✅ Resultado salvo neste navegador.':'⚠️ Não foi possível salvar neste navegador: exporte os resultados em um navegador que permita armazenamento.')+'</p><button class="tp-next" data-action="tp-restart" data-subj="'+subjId+'" data-topic="'+topicId+'">Refazer as 20 questões</button></div></section>';
   }
   const q=questions[st.idx],answered=st.answered;
   const opts=q.opcoes.map((option,i)=>{
@@ -8723,8 +8843,9 @@ function renderStudy(subjId, topicId, tab){
       <div class="study-body">
         ${body}
         ${renderTopicPractice(subjId, topicId)}
+        ${practiceHistoryPanel(subjId, topicId)}
         <button class="mark-done-btn ${done?'done':''}" data-action="toggle-done" data-subj="${subjId}" data-topic="${topicId}">
-          ${done ? "✓ Tópico concluído" : "Marcar como concluído"}
+          ${done ? "✓ Conteúdo estudado (marcação manual)" : "Marcar conteúdo como estudado (não confirma exercícios)"}
         </button>
       </div>
     </div>
@@ -9459,6 +9580,7 @@ function attachHandlers(){
         }
         render();
       }
+      else if(action === "export-history") exportCarolHistory(subj);
       else if(action === "slide-prev"){ studyLocalState.slideIdx = Math.max(0, studyLocalState.slideIdx-1); render(); }
       else if(action === "slide-next"){ studyLocalState.slideIdx += 1; render(); }
       else if(action === "flash-flip"){ studyLocalState.flashFlipped = !studyLocalState.flashFlipped; render(); }
@@ -9468,21 +9590,26 @@ function attachHandlers(){
         const qs=buildTopicPractice(subj,topic),st=currentTopicPractice(subj,topic);
         if(!st.answered && qs[st.idx]){
           st.selected=Number(el.dataset.i);st.answered=true;
-          if(st.selected===qs[st.idx].correta)st.acertos++;
+          const correct=st.selected===qs[st.idx].correta;
+          if(correct)st.acertos++;
+          st.answers.push({question:qs[st.idx].pergunta,selected:st.selected,correct:correct,at:new Date().toISOString()});
+          persistCurrentPractice(subj,topic,st);
           topicPracticeRefresh();
         }
       }
       else if(action === "tp-next"){
         const qs=buildTopicPractice(subj,topic),st=currentTopicPractice(subj,topic);
         if(st.answered){
-          if(st.idx<qs.length-1){st.idx++;st.selected=null;st.answered=false;}
-          else st.finalizado=true;
+          if(st.idx<qs.length-1){st.idx++;st.selected=null;st.answered=false;persistCurrentPractice(subj,topic,st);}
+          else {st.finalizado=true;finishCurrentPractice(subj,topic,st,qs.length);}
           topicPracticeRefresh();
         }
       }
       else if(action === "tp-restart"){
         const st=currentTopicPractice(subj,topic);
         st.idx=0;st.selected=null;st.answered=false;st.acertos=0;st.finalizado=false;
+        st.startedAt=new Date().toISOString();st.answers=[];st.saved=false;
+        persistCurrentPractice(subj,topic,st);
         topicPracticeRefresh();
       }
       else if(action === "open-quiz") navigate({view:"quiz", subjId:subj, extra: el.dataset.extra === "1"});
