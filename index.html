@@ -9901,6 +9901,18 @@ for(const [id,x] of Object.entries(content)){
 /* HISTORIA03_VIDEO_29NOV2026 — História 03, rádio, televisão e cinema */
 (function(){const t=window.SUBJECTS.historia.topicos.find(t=>t.id==="a3-noticias");if(t)t.video={drive:"1-2sLNi0w3ECeuXnDdP753h228nfgvfb6",titulo:"História 03 — Rádio e TV: As notícias chegam depressa"};})();
 
+/* PORTUGUES_VIDEOS_04DEZ2026 — revisão final do 3º trimestre */
+(function(){
+  const subject=window.SUBJECTS.portugues;
+  const videos={
+    "a3-classes-palavras":{drive:"1sX91dmy3HHGLPVvTSkdP6BOErmSMcXrI",titulo:"Português 01 — Substantivos, artigos, adjetivos e sufixos"},
+    "a3-concordancia":{drive:"1wqFaxKibsDe9RaKJUo6ExiHhrlQAt7_o",titulo:"Português 02 — Concordância verbal e retomada de informações"}
+  };
+  for(const topic of subject.topicos){
+    if(videos[topic.id])topic.video=videos[topic.id];
+  }
+})();
+
 /* ---------------- INIT ---------------- */
 render();
 
